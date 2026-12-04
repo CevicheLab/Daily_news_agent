@@ -1,0 +1,331 @@
+============================================================
+ NOTAS DE Agente_Noticias
+ Comandos importantes y qué hace cada uno
+ (Actualizado el 4 de diciembre de 2026: el agente lee 5 fuentes
+  y el reporte tiene 4 secciones, máximo 20 noticias; "Tecnología en
+  China" y "Asia y China" se unieron en una sola; ver sección 10)
+============================================================
+
+Cómo usar este archivo:
+- Copia un comando y pégalo en la Terminal con Cmd + V, luego Enter.
+- Los comandos NO llevan el símbolo % ni $ al inicio.
+- Si un comando te pide contraseña (sudo), es la de tu Mac.
+  No verás nada al escribirla: es normal.
+- NUNCA pegues tus claves (.env) en un chat, correo ni captura de pantalla.
+
+
+------------------------------------------------------------
+1) DÓNDE ESTÁ TODO
+------------------------------------------------------------
+Carpeta del agente:     ~/agentes/Agente_Noticias
+Programa principal:     agente.py        (el código de Python)
+Claves secretas:        .env             (oculto; nunca va en el código)
+Script de las 8:00:     ejecutar.sh
+Horario (original):     local.agente-noticias.plist
+Horario (activo):       ~/Library/LaunchAgents/local.agente-noticias.plist
+Registro de ejecuciones: agente.log      (aquí ves qué pasó cada día)
+Errores del sistema:    launchd_error.log
+Lista de herramientas:  requirements.txt
+
+Ver archivos ocultos en Finder: Cmd + Shift + punto (.)
+
+
+------------------------------------------------------------
+2) COMANDOS BÁSICOS DE LA TERMINAL
+------------------------------------------------------------
+Entrar a la carpeta del agente:
+    cd ~/agentes/Agente_Noticias
+
+Ver qué archivos hay (incluye los ocultos):
+    ls -A
+
+Ver en qué carpeta estás:
+    pwd
+
+
+------------------------------------------------------------
+3) EJECUTAR EL AGENTE A MANO
+------------------------------------------------------------
+Activar la "caja de herramientas" (.venv). Debe aparecer (.venv)
+al inicio de la línea. Hay que hacerlo cada vez que abras una
+Terminal nueva:
+    cd ~/agentes/Agente_Noticias
+    source .venv/bin/activate
+
+Ejecutar el agente (lee las 5 fuentes, Claude elige las mejores de
+cada sección y ENVÍA el correo; tarda unos 20 a 40 segundos):
+    python agente.py
+
+Probar SIN enviar correo (muestra el reporte completo en pantalla;
+usa Claude, así que gasta una fracción de centavo):
+    python agente.py --sin-correo
+
+Probar SOLO la lectura de las fuentes (muestra cuántas noticias hay
+en cada sección y los 3 primeros títulos; NO usa Claude y NO envía
+correo, así que no gasta nada):
+    python agente.py --solo-leer
+
+Salir de la caja de herramientas:
+    deactivate
+
+Cancelar un comando que se quedó pegado:
+    Control + C
+
+
+------------------------------------------------------------
+4) VER SI LA AUTOMATIZACIÓN DE LAS 8:00 FUNCIONA
+------------------------------------------------------------
+Ver si está activada y cómo terminó la última vez
+("last exit code = 0" significa que salió bien):
+    launchctl print gui/$(id -u)/local.agente-noticias | grep -E "state|last exit"
+
+Ver las últimas líneas del registro (qué pasó en las últimas ejecuciones):
+    tail -n 40 ~/agentes/Agente_Noticias/agente.log
+
+Ver los errores del sistema (si el archivo está vacío, todo bien):
+    cat ~/agentes/Agente_Noticias/launchd_error.log
+
+Pedirle a la Mac que lo ejecute AHORA, tal como lo haría a las 8:00
+(ATENCIÓN: esto envía un correo real):
+    launchctl kickstart gui/$(id -u)/local.agente-noticias
+
+
+------------------------------------------------------------
+5) PARAR O REANUDAR EL ENVÍO DE CORREOS
+------------------------------------------------------------
+PARAR los correos diarios (la Mac deja de ejecutarlo a las 8:00;
+no se borra nada):
+    launchctl bootout gui/$(id -u)/local.agente-noticias
+
+REANUDARLOS:
+    launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.agente-noticias.plist
+
+Si al reanudar dice "already loaded" o "Input/output error", primero
+párala con el comando de arriba y vuelve a reanudarla.
+
+PARAR para siempre (quitar la automatización por completo):
+    launchctl bootout gui/$(id -u)/local.agente-noticias
+    rm ~/Library/LaunchAgents/local.agente-noticias.plist
+
+Ojo: parar el envío NO apaga el despertar de las 7:59 (ver sección 6).
+Tampoco hace falta borrar el .env ni la carpeta.
+
+Parada de emergencia si se enviara algo de más:
+    launchctl bootout gui/$(id -u)/local.agente-noticias
+    pkill -f agente.py
+
+
+------------------------------------------------------------
+6) DESPERTAR LA MAC A LAS 7:59
+------------------------------------------------------------
+Ver qué horarios de encendido/despertar tiene tu Mac:
+    pmset -g sched
+
+Programar el despertar diario (pide contraseña de la Mac):
+    sudo pmset repeat wakeorpoweron MTWRFSU 07:59:00
+
+Quitar el despertar diario:
+    sudo pmset repeat cancel
+
+Nota: si la Mac está APAGADA y sin cargador, puede no encenderse.
+Si está dormida, el agente corre apenas despierte.
+
+
+------------------------------------------------------------
+7) CAMBIAR LA HORA DEL ENVÍO
+------------------------------------------------------------
+1. Abre el archivo del horario:
+       open -e ~/agentes/Agente_Noticias/local.agente-noticias.plist
+2. Cambia el número de <key>Hour</key> (hora, formato 24 h) y de
+   <key>Minute</key> (minuto). Guarda con Cmd + S.
+3. Copia el archivo al lugar donde macOS lo lee y recárgalo:
+       launchctl bootout gui/$(id -u)/local.agente-noticias
+       cp ~/agentes/Agente_Noticias/local.agente-noticias.plist ~/Library/LaunchAgents/
+       launchctl bootstrap gui/$(id -u) ~/Library/LaunchAgents/local.agente-noticias.plist
+4. Si cambias la hora, cambia también el despertar (sección 6).
+
+
+------------------------------------------------------------
+8) EDITAR CLAVES Y AJUSTES
+------------------------------------------------------------
+Abrir el archivo de claves (.env) para cambiar una clave:
+    open -e ~/agentes/Agente_Noticias/.env
+  Reglas: la clave va pegada justo después del =, sin espacios
+  ni comillas. Cierra la ventana antes de abrirla de nuevo para no
+  trabajar con una copia vieja.
+
+Abrir el código para leerlo o cambiar ajustes:
+    open -e ~/agentes/Agente_Noticias/agente.py
+
+Cosas que puedes cambiar dentro de agente.py (arriba del archivo):
+  - FUENTES           las páginas de noticias, por sección (ver sección 10)
+  - HORAS_ATRAS       cuántas horas hacia atrás mira (24)
+  - MODELO            modelo de Claude (haiku = económico)
+  - INSTRUCCIONES     tus criterios de "importante" por sección, la regla
+                      de no repetir y el formato del reporte
+  - MAX_NOTICIAS_POR_FUENTE   máximo de noticias de cada fuente que se le
+                      mandan a Claude (30)
+
+Después de cambiar algo, pruébalo SIN enviar correo:
+    cd ~/agentes/Agente_Noticias && source .venv/bin/activate && python agente.py --sin-correo
+
+
+------------------------------------------------------------
+9) SI ALGO NO FUNCIONA (PROBLEMAS COMUNES)
+------------------------------------------------------------
+Primero mira el final del registro:
+    tail -n 40 ~/agentes/Agente_Noticias/agente.log
+
+* No llegó el correo esta mañana
+    - Revisa la carpeta Spam de Gmail.
+    - ¿La Mac estaba APAGADA o sin internet a las 8:00? Entonces
+      ese día no corrió. Ejecútalo a mano (sección 3).
+    - Mira agente.log: ahí queda escrito el motivo.
+    - Comprueba que siga activado (sección 4).
+
+* "Falta ANTHROPIC_API_KEY" o error 401
+    - La clave de Anthropic falta o está mal pegada. Abre .env,
+      pégala de nuevo sin comillas ni espacios (sección 8).
+
+* Error de saldo / "credit balance is too low"
+    - Se acabó el saldo en console.anthropic.com. Carga más saldo.
+
+* "Falta RESEND_API_KEY" o error de Resend (401, 403, 422)
+    - Revisa la clave de Resend en .env (debe empezar con re_).
+    - En modo de prueba Resend solo envía al correo con el que te
+      registraste. EMAIL_DESTINO debe ser ese mismo correo.
+    - Si perdiste la clave: en resend.com > API Keys crea una nueva
+      (la clave solo se muestra una vez).
+
+* Error 403 al leer TechCrunch
+    - La página bloqueó al programa. Normalmente se arregla con el
+      NOMBRE_DEL_AGENTE que ya está en agente.py. Si vuelve a pasar,
+      avísale a Claude para revisarlo.
+
+* "La respuesta de Claude se cortó"
+    - Sube el número de max_tokens en agente.py (ahora está en 14000).
+
+* "No hay noticias recientes"
+    - El feed no trajo noticias de las últimas 24 horas. Prueba otra
+      vez más tarde o sube HORAS_ATRAS.
+
+* Mensajes como "command not found: python"
+    - No activaste la caja de herramientas. Haz:
+          cd ~/agentes/Agente_Noticias
+          source .venv/bin/activate
+
+* Falta una herramienta (ModuleNotFoundError)
+    - Reinstala las herramientas dentro de la caja:
+          cd ~/agentes/Agente_Noticias
+          source .venv/bin/activate
+          pip install -r requirements.txt
+
+* Sale el aviso "no pude leer noticias de <dirección>"
+    - Esa fuente no respondió (la página cayó, cambió su feed o te
+      bloqueó). El agente sigue con las demás y esa sección sale vacía
+      o con "Sin noticias relevantes hoy".
+    - Prueba la lectura sin gastar nada:
+          cd ~/agentes/Agente_Noticias && source .venv/bin/activate && python agente.py --solo-leer
+    - Si una página cambió su dirección de feed, busca la nueva y
+      cámbiala en FUENTES (sección 10).
+
+* Una sección sale con pocas viñetas (por ejemplo "Economía mundial" con 2)
+    - Es normal: el límite es "hasta 5". Si hoy menos de 5 noticias
+      cumplen tus criterios, Claude no rellena con noticias menores.
+    - Si prefieres rellenar siempre, hay que relajar los criterios de
+      esa sección en INSTRUCCIONES (pide ayuda a Claude para hacerlo).
+
+* Una noticia sale en la sección equivocada o repetida
+    - Cada sección usa solo su fuente y Claude evita repetir entre
+      fuentes. Si aun así pasa, ajusta la parte "NO REPETIR NOTICIAS"
+      de INSTRUCCIONES.
+
+* Un enlace del correo me pide suscribirme
+    - Los titulares y resúmenes del feed son gratis (eso lee el agente),
+      pero algunas páginas piden suscripción para leer el artículo
+      completo. Eso no se arregla desde el agente.
+
+* Quiero ver si la clave de Anthropic tiene algo escrito, sin mostrarla
+    - Pídeselo a Claude: puede revisar el formato sin leer la clave.
+
+
+------------------------------------------------------------
+10) LAS FUENTES Y LAS SECCIONES DEL REPORTE
+------------------------------------------------------------
+El reporte tiene 4 secciones, con hasta 5 viñetas cada una
+(máximo 20 noticias en total). Desde el 5 de diciembre de 2026, TechNode y
+CNA comparten UNA sola sección con 5 viñetas EN TOTAL (no 5 de cada una):
+Claude elige las 5 más importantes de las dos juntas, así que algunos días
+pueden ser todas de una sola fuente.
+
+  Sección                  Fuente                  Dirección del feed
+  -----------------------  ----------------------  ---------------------------------
+  Tecnología y startups    TechCrunch              https://techcrunch.com/feed/
+  Economía mundial         BBC Business            https://feeds.bbci.co.uk/news/business/rss.xml
+  Bolsa y mercados         CNBC (Top News)         https://www.cnbc.com/id/100003114/device/rss/rss.html
+  Asia y tecnología en     TechNode                https://technode.com/feed/
+  China                    CNA (Channel NewsAsia)  https://www.channelnewsasia.com/api/v1/rss-outbound-feed?_format=xml&category=6511
+
+Qué considera "importante" cada sección (está en INSTRUCCIONES):
+  - Tecnología y startups: rondas y compras grandes, lanzamientos de
+    grandes empresas tech, regulación e investigaciones, geopolítica tech,
+    cambios que afecten a muchos usuarios.
+  - Economía mundial: bancos centrales, inflación, empleo, comercio,
+    aranceles, crisis o datos que muevan varias economías.
+  - Bolsa y mercados: movimientos fuertes de índices, acciones o futuros,
+    resultados de grandes empresas, por qué se movió el mercado.
+  - Asia y tecnología en China: empresas y startups chinas (IA, rondas,
+    compras, resultados), tecnología en Asia, regulación china,
+    semiconductores y cadena de suministro, tensiones comerciales con
+    EE. UU. y Europa, movimientos grandes en las bolsas de la región.
+
+Reglas que aplica Claude:
+  - Sin noticias repetidas entre fuentes: si dos páginas cubren el mismo
+    hecho, queda una sola viñeta y las otras fuentes se mencionan entre
+    paréntesis ("también lo cubrió BBC Business").
+  - Si una noticia podría ir en dos secciones, va en la más relevante.
+  - Si menos de 5 noticias cumplen los criterios, se muestran menos.
+  - El asunto del correo es: "Tus noticias de hoy: tecnología, economía,
+    mercados y Asia (fecha)".
+
+CÓMO AGREGAR UNA FUENTE NUEVA (pide ayuda a Claude si es tu primera vez)
+  1. Busca el feed RSS de la página (suele ser /feed o /rss) y comprueba
+     que responda con código 200, tenga fechas y resúmenes:
+         cd ~/agentes/Agente_Noticias && source .venv/bin/activate
+         python -c "import feedparser; f=feedparser.parse('PEGA_AQUI_LA_URL', agent='Agente_Noticias/1.0'); print(getattr(f,'status',None), len(f.entries))"
+     Debe imprimir 200 (o 301) y un número mayor que 0.
+  2. Abre agente.py y copia un bloque { ... } de la lista FUENTES.
+     Cambia "seccion", "medio", "url" y "maximo".
+     (Si quieres que la fuente comparta sección con otra, escribe el MISMO
+     nombre en "seccion"; el "maximo" es el total de esa sección.)
+  3. En INSTRUCCIONES agrega: los criterios de la sección nueva, su nombre
+     en "DE DÓNDE SALE CADA SECCIÓN" y su título en el orden del formato.
+     Si sumas más de 4 secciones, sube también max_tokens.
+  4. Prueba la lectura sin gastar nada:  python agente.py --solo-leer
+  5. Prueba el reporte sin enviar correo:  python agente.py --sin-correo
+  6. Cuando se vea bien, ejecuta python agente.py una vez a mano.
+
+Para cambiar el máximo de viñetas de una sección, cambia "maximo" en
+FUENTES y también el "hasta 5" de esa sección en INSTRUCCIONES.
+
+Fuentes que se evaluaron y NO se usaron:
+  - Nikkei Asia: su feed trae solo títulos y enlaces (sin fechas ni
+    resúmenes) y en la prueba 0 de 12 artículos eran gratis.
+  - South China Morning Post (SCMP): su feed funciona bien (fechas y
+    resúmenes), pero casi todos sus artículos parecen de pago (en la
+    prueba, 2 a 3 de 12 eran gratis). Quedó como opción si algún día
+    quieres cambiar una fuente.
+  - Otros feeds de CNBC (Markets, Finance, Technology, Business): funcionan,
+    pero Top News tenía más noticias de las últimas 24 horas.
+
+
+------------------------------------------------------------
+11) RECORDATORIOS DE SEGURIDAD
+------------------------------------------------------------
+- El .env tiene tus claves. No lo compartas ni lo subas a internet.
+- Si crees que una clave se filtró, bórrala en su página
+  (console.anthropic.com o resend.com) y crea una nueva.
+- Los bloques de código de los chats tienen un botón "Run":
+  ejecuta el comando de verdad. Úsalo solo si sabes lo que hace.
+- Un correo extra no daña nada, pero cada ejecución gasta una
+  fracción de centavo de tu saldo de Anthropic.

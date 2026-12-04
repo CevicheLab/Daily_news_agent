@@ -1,0 +1,29 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <!-- Nombre del trabajo automático -->
+    <key>Label</key>
+    <string>local.agente-noticias</string>
+
+    <!-- Qué ejecutar: nuestro script ejecutar.sh -->
+    <key>ProgramArguments</key>
+    <array>
+        <string>/bin/bash</string>
+        <string>/Users/shere/agentes/Agente_Noticias/ejecutar.sh</string>
+    </array>
+
+    <!-- Cuándo: todos los días a las 8:00 a.m. (hora de tu Mac) -->
+    <key>StartCalendarInterval</key>
+    <dict>
+        <key>Hour</key>
+        <integer>8</integer>
+        <key>Minute</key>
+        <integer>0</integer>
+    </dict>
+
+    <!-- Dónde guardar mensajes de error del propio sistema -->
+    <key>StandardErrorPath</key>
+    <string>/Users/shere/agentes/Agente_Noticias/launchd_error.log</string>
+</dict>
+</plist>

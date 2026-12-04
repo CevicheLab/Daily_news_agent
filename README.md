@@ -182,6 +182,6 @@ Ideas, not implemented yet:
 - Add automated tests.
 - Support schedulers for Linux and Windows.
 
-## License
 
-[COMPLETAR]
+
+
